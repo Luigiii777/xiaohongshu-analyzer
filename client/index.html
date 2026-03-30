@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小红书笔记数据分析系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+    .header { background: #ff2442; color: white; padding: 30px; border-radius: 10px; margin-bottom: 20px; }
+    .header h1 { font-size: 28px; margin-bottom: 5px; }
+    .header p { opacity: 0.9; font-size: 14px; }
+
+    .stats-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .card .label { font-size: 14px; color: #666; margin-bottom: 5px; }
+    .card .value { font-size: 24px; font-weight: bold; color: #333; }
+
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(500px, 1fr)); gap: 20px; margin-bottom: 20px; }
+    .chart-card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .chart-card h3 { font-size: 16px; color: #333; margin-bottom: 15px; }
+    .chart { height: 350px; }
+
+    .main-content { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+    .panel { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .panel h3 { font-size: 18px; color: #333; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #ff2442; }
+
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; font-size: 14px; color: #333; margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: #ff2442; }
+
+    .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+    .btn-primary { background: #ff2442; color: white; width: 100%; }
+    .btn-primary:hover { background: #e0203a; }
+    .btn-success { background: #07c160; color: white; }
+    .btn-success:hover { background: #06a852; }
+
+    .divider { text-align: center; margin: 20px 0; position: relative; }
+    .divider::before, .divider::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: #ddd; }
+    .divider::before { left: 0; }
+    .divider::after { right: 0; }
+    .divider span { background: white; padding: 0 10px; color: #999; font-size: 12px; }
+
+    .filter-section { margin-bottom: 20px; }
+    .filter-section h4 { font-size: 14px; color: #666; margin-bottom: 10px; }
+    .filter-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+    .action-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+    .action-bar .btn { flex: 1; }
+
+    .data-count { text-align: right; font-size: 14px; color: #666; margin-bottom: 10px; }
+
+    .message { padding: 12px; border-radius: 6px; margin-bottom: 15px; font-size: 14px; }
+    .message.success { background: #f0f9ff; color: #07c160; border: 1px solid #c6f6d5; }
+    .message.error { background: #fef2f2; color: #ef4444; border: 1px solid #fecaca; }
+
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab-btn { padding: 8px 16px; border: 1px solid #ddd; border-radius: 6px; background: white; cursor: pointer; font-size: 14px; }
+    .tab-btn.active { background: #ff2442; color: white; border-color: #ff2442; }
+    .tab-btn:hover:not(.active) { background: #f5f5f5; }
+
+    .upload-form textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: monospace; min-height: 300px; }
+
+    @media (max-width: 900px) {
+      .main-content { grid-template-columns: 1fr; }
+      .charts { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <div class="header">
+        <h1>小红书笔记数据分析系统</h1>
+        <p>上传、筛选、导出小红书笔记数据</p>
+      </div>
+
+      <!-- 统计卡片 -->
+      <div class="stats-cards">
+        <div class="card">
+          <div class="label">总发帖数</div>
+          <div class="value">{{ stats.total?.total_posts || 0 }}</div>
+        </div>
+        <div class="card">
+          <div class="label">总点赞量</div>
+          <div class="value">{{ stats.total?.total_likes || 0 }}</div>
+        </div>
+        <div class="card">
+          <div class="label">总评论量</div>
+          <div class="value">{{ stats.total?.total_comments || 0 }}</div>
+        </div>
+        <div class="card">
+          <div class="label">车型数量</div>
+          <div class="value">{{ stats.byCar?.length || 0 }}</div>
+        </div>
+      </div>
+
+      <!-- 图表 -->
+      <div class="charts">
+        <div class="chart-card">
+          <h3>每月发帖数量趋势</h3>
+          <div ref="monthlyChart" class="chart"></div>
+        </div>
+        <div class="chart-card">
+          <h3>各车型发帖数量对比</h3>
+          <div ref="carChart" class="chart"></div>
+        </div>
+      </div>
+
+      <!-- 主内容区 -->
+      <div class="main-content">
+        <!-- 左侧：上传区域 -->
+        <div class="panel">
+          <h3>上传数据</h3>
+
+          <div class="tabs">
+            <button class="tab-btn" :class="{ active: uploadMode === 'file' }" @click="uploadMode = 'file'">JSON文件</button>
+            <button class="tab-btn" :class="{ active: uploadMode === 'form' }" @click="uploadMode = 'form'">单条表单</button>
+          </div>
+
+          <div v-if="message" class="message" :class="message.type">{{ message.text }}</div>
+
+          <!-- JSON文件上传 -->
+          <div v-if="uploadMode === 'file'">
+            <div class="form-group">
+              <label>车型</label>
+              <input v-model="uploadData.车型" placeholder="例如：理想i6">
+            </div>
+            <div class="form-group">
+              <label>JSON数据</label>
+              <textarea class="upload-form" v-model="uploadData.jsonContent" placeholder='[
+  {
+    "笔记ID": "...",
+    "笔记链接": "...",
+    ...
+  }
+]'></textarea>
+            </div>
+            <button class="btn btn-primary" @click="uploadJson" :disabled="uploading">
+              {{ uploading ? '上传中...' : '上传JSON文件' }}
+            </button>
+          </div>
+
+          <!-- 单条表单上传 -->
+          <div v-if="uploadMode === 'form'">
+            <div class="form-group">
+              <label>车型 *</label>
+              <input v-model="uploadData.车型" placeholder="例如：理想i6">
+            </div>
+            <div class="form-group">
+              <label>笔记ID</label>
+              <input v-model="uploadData['笔记ID']">
+            </div>
+            <div class="form-group">
+              <label>笔记标题</label>
+              <input v-model="uploadData['笔记标题']">
+            </div>
+            <div class="form-group">
+              <label>笔记类型</label>
+              <select v-model="uploadData['笔记类型']">
+                <option value="">请选择</option>
+                <option value="图文">图文</option>
+                <option value="视频">视频</option>
+              </select>
+            </div>
+            <div class="filter-row">
+              <div class="form-group">
+                <label>点赞量</label>
+                <input v-model.number="uploadData['点赞量']" type="number">
+              </div>
+              <div class="form-group">
+                <label>评论量</label>
+                <input v-model.number="uploadData['评论量']" type="number">
+              </div>
+            </div>
+            <div class="filter-row">
+              <div class="form-group">
+                <label>收藏量</label>
+                <input v-model.number="uploadData['收藏量']" type="number">
+              </div>
+              <div class="form-group">
+                <label>分享量</label>
+                <input v-model.number="uploadData['分享量']" type="number">
+              </div>
+            </div>
+            <div class="filter-row">
+              <div class="form-group">
+                <label>发布时间</label>
+                <input v-model="uploadData['发布时间']" type="datetime-local">
+              </div>
+              <div class="form-group">
+                <label>IP地址</label>
+                <input v-model="uploadData['IP地址']">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>博主昵称</label>
+              <input v-model="uploadData['博主昵称']">
+            </div>
+            <div class="form-group">
+              <label>笔记链接</label>
+              <input v-model="uploadData['笔记链接']">
+            </div>
+            <div class="form-group">
+              <label>笔记内容</label>
+              <input v-model="uploadData['笔记内容']">
+            </div>
+            <button class="btn btn-primary" @click="uploadSingle" :disabled="uploading">
+              {{ uploading ? '上传中...' : '上传单条数据' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 右侧：查询区域 -->
+        <div class="panel">
+          <h3>查询与导出</h3>
+
+          <div class="filter-section">
+            <h4>基础筛选</h4>
+            <div class="form-group">
+              <label>车型</label>
+              <select v-model="filters.车型">
+                <option value="">全部车型</option>
+                <option v-for="car in carList" :key="car" :value="car">{{ car }}</option>
+              </select>
+            </div>
+            <div class="filter-row">
+              <div class="form-group">
+                <label>开始时间</label>
+                <input v-model="filters.开始时间" type="date">
+              </div>
+              <div class="form-group">
+                <label>结束时间</label>
+                <input v-model="filters.结束时间" type="date">
+              </div>
+            </div>
+            <div class="filter-row">
+              <div class="form-group">
+                <label>笔记类型</label>
+                <select v-model="filters.笔记类型">
+                  <option value="">全部</option>
+                  <option value="图文">图文</option>
+                  <option value="视频">视频</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>IP地区</label>
+                <input v-model="filters.IP地区" placeholder="例如：北京">
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-section">
+            <h4>排序筛选（选择其一）</h4>
+            <div class="filter-row">
+              <div class="form-group">
+                <label>点赞量 TOP N</label>
+                <input v-model.number="filters.点赞量TOP" type="number" min="1" placeholder="例如：20">
+              </div>
+              <div class="form-group">
+                <label>评论量 TOP N</label>
+                <input v-model.number="filters.评论量TOP" type="number" min="1" placeholder="例如：20">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>收藏量 TOP N</label>
+              <input v-model.number="filters.收藏量TOP" type="number" min="1" placeholder="例如：20">
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button class="btn btn-primary" @click="searchData">查询数据</button>
+            <button class="btn btn-success" @click="exportData">导出Excel</button>
+          </div>
+
+          <div class="data-count" v-if="queryData.length > 0">共 {{ queryData.length }} 条数据</div>
+
+          <!-- 数据列表预览 -->
+          <div v-if="queryData.length > 0" style="max-height: 400px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+              <thead style="background: #f9f9f9; position: sticky; top: 0;">
+                <tr>
+                  <th style="padding: 8px; text-align: left; border-bottom: 2px solid #eee;">笔记标题</th>
+                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #eee;">点赞</th>
+                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #eee;">评论</th>
+                  <th style="padding: 8px; text-align: left; border-bottom: 2px solid #eee;">车型</th>
+                  <th style="padding: 8px; text-align: left; border-bottom: 2px solid #eee;">发布时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in queryData" :key="item.id" style="border-bottom: 1px solid #eee;">
+                  <td style="padding: 8px;">{{ item.note_title?.substring(0, 30) }}...</td>
+                  <td style="padding: 8px; text-align: right;">{{ item.like_count }}</td>
+                  <td style="padding: 8px; text-align: right;">{{ item.comment_count }}</td>
+                  <td style="padding: 8px;">{{ item.car_model }}</td>
+                  <td style="padding: 8px;">{{ item.publish_time }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          stats: { total: {}, monthly: [], byCar: [] },
+          carList: [],
+          filters: {
+            车型: '',
+            开始时间: '',
+            结束时间: '',
+            点赞量TOP: '',
+            评论量TOP: '',
+            收藏量TOP: '',
+            笔记类型: '',
+            IP地区: ''
+          },
+          queryData: [],
+          uploadMode: 'file',
+          uploadData: {
+            车型: '',
+            jsonContent: ''
+          },
+          uploading: false,
+          message: null
+        };
+      },
+      mounted() {
+        this.loadStats();
+        this.loadCars();
+        this.$nextTick(() => {
+          this.initCharts();
+        });
+      },
+      watch: {
+        stats() {
+          this.$nextTick(() => {
+            this.updateCharts();
+          });
+        }
+      },
+      methods: {
+        async loadStats() {
+          try {
+            const res = await fetch('/api/stats');
+            const json = await res.json();
+            if (json.success) {
+              this.stats = json.data;
+            }
+          } catch (err) {
+            console.error('加载统计失败:', err);
+          }
+        },
+        async loadCars() {
+          try {
+            const res = await fetch('/api/cars');
+            const json = await res.json();
+            if (json.success) {
+              this.carList = json.data;
+            }
+          } catch (err) {
+            console.error('加载车型失败:', err);
+          }
+        },
+        initCharts() {
+          this.monthlyChart = echarts.init(this.$refs.monthlyChart);
+          this.carChart = echarts.init(this.$refs.carChart);
+          this.updateCharts();
+          window.addEventListener('resize', () => {
+            this.monthlyChart.resize();
+            this.carChart.resize();
+          });
+        },
+        updateCharts() {
+          // 每月发帖趋势
+          const monthlyData = this.stats.monthly || [];
+          this.monthlyChart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: {
+              type: 'category',
+              data: monthlyData.map(d => d.month).reverse()
+            },
+            yAxis: { type: 'value' },
+            series: [{
+              data: monthlyData.map(d => d.count).reverse(),
+              type: 'line',
+              smooth: true,
+              areaStyle: { color: 'rgba(255, 36, 66, 0.1)' },
+              itemStyle: { color: '#ff2442' },
+              lineStyle: { color: '#ff2442' }
+            }]
+          });
+
+          // 各车型对比
+          const carData = this.stats.byCar || [];
+          this.carChart.setOption({
+            tooltip: { trigger: 'item' },
+            xAxis: {
+              type: 'category',
+              data: carData.map(d => d.car_model)
+            },
+            yAxis: { type: 'value' },
+            series: [{
+              data: carData.map(d => d.count),
+              type: 'bar',
+              itemStyle: { color: '#ff2442' }
+            }]
+          });
+        },
+        async uploadJson() {
+          if (!this.uploadData.车型 || !this.uploadData.jsonContent.trim()) {
+            this.showMessage('请填写车型和JSON数据', 'error');
+            return;
+          }
+
+          try {
+            const data = JSON.parse(this.uploadData.jsonContent);
+            this.uploading = true;
+
+            const res = await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                车型: this.uploadData.车型,
+                数据: data
+              })
+            });
+
+            const json = await res.json();
+            if (json.success) {
+              this.showMessage(json.message, 'success');
+              this.uploadData.jsonContent = '';
+              this.loadStats();
+              this.loadCars();
+            } else {
+              this.showMessage(json.message, 'error');
+            }
+          } catch (err) {
+            this.showMessage('JSON格式错误或上传失败', 'error');
+            console.error(err);
+          } finally {
+            this.uploading = false;
+          }
+        },
+        async uploadSingle() {
+          if (!this.uploadData.车型) {
+            this.showMessage('请填写车型', 'error');
+            return;
+          }
+
+          try {
+            this.uploading = true;
+
+            const res = await fetch('/api/upload/single', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.uploadData)
+            });
+
+            const json = await res.json();
+            if (json.success) {
+              this.showMessage(json.message, 'success');
+              // 清空表单
+              Object.keys(this.uploadData).forEach(key => {
+                if (key !== '车型') this.uploadData[key] = '';
+              });
+              this.loadStats();
+              this.loadCars();
+            } else {
+              this.showMessage(json.message, 'error');
+            }
+          } catch (err) {
+            this.showMessage('上传失败', 'error');
+            console.error(err);
+          } finally {
+            this.uploading = false;
+          }
+        },
+        async searchData() {
+          try {
+            const params = new URLSearchParams();
+            Object.keys(this.filters).forEach(key => {
+              if (this.filters[key]) params.append(key, this.filters[key]);
+            });
+
+            const res = await fetch(`/api/posts?${params}`);
+            const json = await res.json();
+            if (json.success) {
+              this.queryData = json.data;
+            } else {
+              this.showMessage(json.message, 'error');
+            }
+          } catch (err) {
+            this.showMessage('查询失败', 'error');
+            console.error(err);
+          }
+        },
+        async exportData() {
+          try {
+            const params = new URLSearchParams();
+            Object.keys(this.filters).forEach(key => {
+              if (this.filters[key]) params.append(key, this.filters[key]);
+            });
+
+            window.location.href = `/api/export?${params}`;
+          } catch (err) {
+            this.showMessage('导出失败', 'error');
+            console.error(err);
+          }
+        },
+        showMessage(text, type) {
+          this.message = { text, type };
+          setTimeout(() => {
+            this.message = null;
+          }, 3000);
+        }
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
